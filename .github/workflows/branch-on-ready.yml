@@ -1,0 +1,57 @@
+name: Criar branch quando a issue fica "ready for develop"
+
+# Quando a label "ready for develop" é adicionada a uma issue, cria uma branch a partir da
+# develop e a vincula à issue (aparece em "Development" na issue e no card do Project).
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  create-branch:
+    if: github.event.label.name == 'ready for develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Montar nome da branch
+        id: name
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          NUMBER: ${{ github.event.issue.number }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+        run: |
+          # bug -> fix/, qualquer outra coisa -> feature/
+          if [[ ",$LABELS," == *",bug,"* ]]; then prefix="fix"; else prefix="feature"; fi
+
+          # "Tela de Gráficos (v2)" -> "tela-de-graficos-v2"
+          slug=$(echo "$TITLE" \
+            | iconv -f utf-8 -t ascii//TRANSLIT \
+            | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' \
+            | cut -c1-50 | sed -E 's/-+$//')
+
+          echo "branch=${prefix}/${NUMBER}-${slug}" >> "$GITHUB_OUTPUT"
+
+      - name: Criar branch a partir da develop e vincular à issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          BRANCH: ${{ steps.name.outputs.branch }}
+        run: |
+          # Não recria se a issue já tem uma branch vinculada
+          if [ -n "$(gh issue develop --list "$NUMBER")" ]; then
+            echo "Issue #$NUMBER já tem branch vinculada; nada a fazer."
+            exit 0
+          fi
+
+          gh issue develop "$NUMBER" --base develop --name "$BRANCH"
+
+          gh issue comment "$NUMBER" --body "🌱 Branch criada a partir da \`develop\`: [\`$BRANCH\`](https://github.com/$GH_REPO/tree/$BRANCH)
+
+          \`\`\`
+          git fetch origin
+          git checkout $BRANCH
+          \`\`\`"
