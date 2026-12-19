@@ -15,6 +15,12 @@ jobs:
     if: github.event.label.name == 'ready for develop'
     runs-on: ubuntu-latest
     steps:
+      # O `gh issue develop` roda `git fetch` depois de criar a branch,
+      # então precisa de um repositório git no diretório de trabalho.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
       - name: Montar nome da branch
         id: name
         env:
