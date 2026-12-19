@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { Platform } from 'react-native';
+import { BankConnection, CreateBankConnectionRequest } from '../types/bankConnection';
 import { Category, CreateCategoryRequest, UpdateCategoryRequest } from '../types/category';
 import {
   CategoryBreakdown,
@@ -125,5 +126,32 @@ export async function getDashboardMonths(): Promise<MonthOption[]> {
 export async function getDashboardTrend(period: DashboardPeriod): Promise<MonthlyTotal[]> {
   const params = period ? { year: period.year, month: period.month } : undefined;
   const { data } = await client.get<MonthlyTotal[]>('/api/dashboard/trend', { params });
+  return data;
+}
+
+// Bank connection (Pluggy)
+
+export async function getConnectToken(): Promise<string> {
+  const { data } = await client.post<{ accessToken: string }>('/api/bank-connections/connect-token');
+  return data.accessToken;
+}
+
+export async function getBankConnection(): Promise<BankConnection | null> {
+  try {
+    const { data } = await client.get<BankConnection>('/api/bank-connections');
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function createBankConnection(request: CreateBankConnectionRequest): Promise<BankConnection> {
+  const { data } = await client.post<BankConnection>('/api/bank-connections', request);
+  return data;
+}
+
+export async function syncBankConnection(): Promise<BankConnection> {
+  const { data } = await client.post<BankConnection>('/api/bank-connections/sync');
   return data;
 }

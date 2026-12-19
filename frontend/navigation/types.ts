@@ -3,6 +3,7 @@ export type RootStackParamList = {
   Categories: undefined;
   Dashboard: undefined;
   Chat: undefined;
+  MinhaConta: undefined;
 };
 
 export type RouteName = keyof RootStackParamList;
