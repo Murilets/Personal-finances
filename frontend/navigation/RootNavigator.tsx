@@ -1,4 +1,5 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import BankConnectionScreen from '../screens/BankConnectionScreen';
 import CategoriesScreen from '../screens/CategoriesScreen';
 import ChatScreen from '../screens/ChatScreen';
 import DashboardScreen from '../screens/DashboardScreen';
@@ -14,6 +15,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Categories" component={CategoriesScreen} />
       <Stack.Screen name="Dashboard" component={DashboardScreen} />
       <Stack.Screen name="Chat" component={ChatScreen} />
+      <Stack.Screen name="MinhaConta" component={BankConnectionScreen} />
     </Stack.Navigator>
   );
 }

@@ -19,6 +19,9 @@ export const lightColors = {
   expense: '#DC2626',
   expenseSoft: 'rgba(239, 68, 68, 0.12)', // ripple/realce de ação destrutiva
   positive: '#16A34A',
+  positiveSoft: 'rgba(22, 163, 74, 0.12)', // fundo de selo de status positivo (ex: "Conectado")
+  invoice: '#C96A6A', // valor de fatura de cartão: vermelho suave, não é saldo negativo
+  invoiceSoft: 'rgba(201, 106, 106, 0.14)', // fundo do ícone de cartão
   warning: '#D97706',
 };
 
@@ -40,6 +43,9 @@ export const darkColors: AppColors = {
   expense: '#F87171',
   expenseSoft: 'rgba(248, 113, 113, 0.16)',
   positive: '#4ADE80',
+  positiveSoft: 'rgba(74, 222, 128, 0.14)',
+  invoice: '#F2A0A0',
+  invoiceSoft: 'rgba(242, 160, 160, 0.14)',
   warning: '#FBBF24',
 };
 
