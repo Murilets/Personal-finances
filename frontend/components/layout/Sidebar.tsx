@@ -1,6 +1,7 @@
 import { DollarSign } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { FOOTER } from '../../constants/layout';
 import { makeStyles, useAppTheme } from '../../context/ThemeContext';
 import { useNavItems } from '../../hooks/useNavItems';
 import { useActiveRoute } from '../../navigation/ActiveRouteContext';
@@ -49,7 +50,8 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surface,
     borderRightWidth: 1,
     borderRightColor: c.border,
-    paddingVertical: 20,
+    paddingTop: 20,
+    paddingBottom: FOOTER.paddingBottom,
     paddingHorizontal: 12,
   },
   logo: {

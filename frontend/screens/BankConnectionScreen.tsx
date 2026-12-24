@@ -1,15 +1,18 @@
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { CreditCard, Landmark, Wallet } from 'lucide-react-native';
+import { CreditCard, Landmark, ReceiptText, Wallet } from 'lucide-react-native';
 import { PluggyConnect } from 'react-pluggy-connect';
+import BankStatement from '../components/BankStatement';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import LoadingState from '../components/LoadingState';
-import { Button } from '../components/ui';
+import Pagination from '../components/Pagination';
+import { Button, Tabs } from '../components/ui';
 import { makeStyles, useAppTheme } from '../context/ThemeContext';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useBankConnection } from '../hooks/useBankConnection';
+import { useBankStatement } from '../hooks/useBankStatement';
 import { ApiError, getConnectToken } from '../services/api';
 import { BankAccount } from '../types/bankConnection';
 import { formatBRL } from '../utils/formatters';
@@ -28,18 +31,16 @@ function StatCard({ label, value, color, hint }: { label: string; value: string;
   );
 }
 
-function Section({ icon, title, count, children }: { icon: ReactNode; title: string; count: number; children: ReactNode }) {
+type AccountTab = 'accounts' | 'cards' | 'statement';
+
+function AccountList({ accounts, emptyMessage }: { accounts: BankAccount[]; emptyMessage: string }) {
   const styles = useStyles();
+  if (accounts.length === 0) return <EmptyState message={emptyMessage} />;
   return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        {icon}
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <View style={styles.countChip}>
-          <Text style={styles.countText}>{count}</Text>
-        </View>
-      </View>
-      {children}
+    <View style={styles.list}>
+      {accounts.map((account) => (
+        <AccountRow key={account.id} account={account} />
+      ))}
     </View>
   );
 }
@@ -75,6 +76,8 @@ export default function BankConnectionScreen() {
   const { showSuccess, showError } = useSnackbar();
   const { connection, isLoading, isError, refetch, connect, sync } = useBankConnection();
   const [connectToken, setConnectToken] = useState<string | null>(null);
+  const [tab, setTab] = useState<AccountTab>('accounts');
+  const statement = useBankStatement(tab === 'statement');
   const [tokenLoading, setTokenLoading] = useState(false);
 
   const handleConnectPress = async () => {
@@ -91,7 +94,7 @@ export default function BankConnectionScreen() {
 
   const handleSync = () => {
     sync.mutate(undefined, {
-      onSuccess: () => showSuccess('Saldo atualizado'),
+      onSuccess: () => showSuccess('Saldo e extrato atualizados'),
       onError: (error) => showError(error instanceof ApiError ? error.message : 'Não foi possível sincronizar'),
     });
   };
@@ -105,102 +108,115 @@ export default function BankConnectionScreen() {
   const totalInvoices = cards.reduce((sum, a) => sum + a.balance, 0);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {!connection ? (
-        <>
-          <Text style={styles.title}>Minha Conta</Text>
-          <View style={styles.emptyWrapper}>
-            <EmptyState message="Nenhum banco conectado ainda" />
-            <Button onPress={handleConnectPress} loading={tokenLoading} disabled={tokenLoading}>
-              Conectar banco
-            </Button>
-          </View>
-        </>
-      ) : (
-        <>
-          <View style={styles.headerRow}>
-            <View style={styles.headerInfo}>
-              <Text style={styles.title}>Minha Conta</Text>
-              <View style={styles.bankRow}>
-                <Text style={styles.bankName}>{connection.bankName}</Text>
-                <View style={styles.badge}>
-                  <View style={styles.badgeDot} />
-                  <Text style={styles.badgeText}>Conectado</Text>
-                </View>
-                <Text style={styles.lastSync}>
-                  {connection.lastSyncAt
-                    ? `Última sincronização: ${new Date(connection.lastSyncAt).toLocaleString('pt-BR')}`
-                    : 'Ainda não sincronizado'}
-                </Text>
-              </View>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {!connection ? (
+          <>
+            <Text style={styles.title}>Minha Conta</Text>
+            <View style={styles.emptyWrapper}>
+              <EmptyState message="Nenhum banco conectado ainda" />
+              <Button onPress={handleConnectPress} loading={tokenLoading} disabled={tokenLoading}>
+                Conectar banco
+              </Button>
             </View>
-            <Button variant="secondary" onPress={handleSync} loading={sync.isPending} disabled={sync.isPending}>
-              Sincronizar
-            </Button>
-          </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.headerRow}>
+              <View style={styles.headerInfo}>
+                <Text style={styles.title}>Minha Conta</Text>
+                <View style={styles.bankRow}>
+                  <Text style={styles.bankName}>{connection.bankName}</Text>
+                  <View style={styles.badge}>
+                    <View style={styles.badgeDot} />
+                    <Text style={styles.badgeText}>Conectado</Text>
+                  </View>
+                  <Text style={styles.lastSync}>
+                    {connection.lastSyncAt
+                      ? `Última sincronização: ${new Date(connection.lastSyncAt).toLocaleString('pt-BR')}`
+                      : 'Ainda não sincronizado'}
+                  </Text>
+                </View>
+              </View>
+              <Button variant="secondary" onPress={handleSync} loading={sync.isPending} disabled={sync.isPending}>
+                Sincronizar
+              </Button>
+            </View>
 
-          <View style={styles.statsRow}>
-            <StatCard
-              label="Saldo em contas"
-              value={formatBRL(totalBalance)}
-              color={colors.positive}
-              hint={`${accounts.length} ${accounts.length === 1 ? 'conta corrente' : 'contas correntes'}`}
-            />
-            <StatCard
-              label="Fatura dos cartões"
-              value={formatBRL(totalInvoices)}
-              color={colors.invoice}
-              hint={`${cards.length} ${cards.length === 1 ? 'cartão de crédito' : 'cartões de crédito'}`}
-            />
-            <StatCard
-              label="Saldo após faturas"
-              value={formatBRL(totalBalance - totalInvoices)}
-              color={colors.text}
-              hint="Contas menos faturas"
-            />
-          </View>
+            <View style={styles.statsRow}>
+              <StatCard
+                label="Saldo em contas"
+                value={formatBRL(totalBalance)}
+                color={colors.positive}
+                hint={`${accounts.length} ${accounts.length === 1 ? 'conta corrente' : 'contas correntes'}`}
+              />
+              <StatCard
+                label="Fatura dos cartões"
+                value={formatBRL(totalInvoices)}
+                color={colors.invoice}
+                hint={`${cards.length} ${cards.length === 1 ? 'cartão de crédito' : 'cartões de crédito'}`}
+              />
+              <StatCard
+                label="Saldo após faturas"
+                value={formatBRL(totalBalance - totalInvoices)}
+                color={colors.text}
+                hint="Contas menos faturas"
+              />
+            </View>
 
-          {accounts.length > 0 && (
-            <Section icon={<Landmark size={18} color={colors.primary} />} title="Contas" count={accounts.length}>
-              {accounts.map((account) => (
-                <AccountRow key={account.id} account={account} />
-              ))}
-            </Section>
-          )}
+            <Tabs<AccountTab>
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                {
+                  value: 'accounts',
+                  label: 'Contas',
+                  count: accounts.length,
+                  icon: (color) => <Landmark size={18} color={color} />,
+                },
+                {
+                  value: 'cards',
+                  label: 'Cartões',
+                  count: cards.length,
+                  icon: (color) => <CreditCard size={18} color={color} />,
+                },
+                { value: 'statement', label: 'Extrato', icon: (color) => <ReceiptText size={18} color={color} /> },
+              ]}
+            />
 
-          {cards.length > 0 && (
-            <Section icon={<CreditCard size={18} color={colors.primary} />} title="Cartões de crédito" count={cards.length}>
-              {cards.map((account) => (
-                <AccountRow key={account.id} account={account} />
-              ))}
-            </Section>
-          )}
-        </>
+            {tab === 'accounts' && <AccountList accounts={accounts} emptyMessage="Nenhuma conta encontrada" />}
+            {tab === 'cards' && <AccountList accounts={cards} emptyMessage="Nenhum cartão de crédito encontrado" />}
+            {tab === 'statement' && <BankStatement statement={statement} />}
+          </>
+        )}
+
+        {connectToken && (
+          <PluggyConnect
+            connectToken={connectToken}
+            theme={isDark ? 'dark' : 'light'}
+            onSuccess={(data) => {
+              setConnectToken(null);
+              connect.mutate(
+                { pluggyItemId: data.item.id },
+                {
+                  onSuccess: () => showSuccess('Banco conectado com sucesso'),
+                  onError: (error) =>
+                    showError(error instanceof ApiError ? error.message : 'Não foi possível salvar a conexão'),
+                },
+              );
+            }}
+            onError={(error) => {
+              setConnectToken(null);
+              showError(error.message || 'Não foi possível conectar o banco');
+            }}
+            onClose={() => setConnectToken(null)}
+          />
+        )}
+      </ScrollView>
+      {connection && tab === 'statement' && statement.pagination.total > 0 && (
+        <Pagination {...statement.pagination} />
       )}
-
-      {connectToken && (
-        <PluggyConnect
-          connectToken={connectToken}
-          theme={isDark ? 'dark' : 'light'}
-          onSuccess={(data) => {
-            setConnectToken(null);
-            connect.mutate(
-              { pluggyItemId: data.item.id },
-              {
-                onSuccess: () => showSuccess('Banco conectado com sucesso'),
-                onError: (error) =>
-                  showError(error instanceof ApiError ? error.message : 'Não foi possível salvar a conexão'),
-              },
-            );
-          }}
-          onError={(error) => {
-            setConnectToken(null);
-            showError(error.message || 'Não foi possível conectar o banco');
-          }}
-          onClose={() => setConnectToken(null)}
-        />
-      )}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -239,11 +255,7 @@ const useStyles = makeStyles((c) => ({
   statLabel: { fontSize: 13, fontWeight: '500', color: c.textSecondary },
   statValue: { fontSize: 28, fontWeight: '700' },
   statHint: { fontSize: 12, color: c.textSecondary },
-  section: { gap: 12 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: c.text },
-  countChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: c.track },
-  countText: { fontSize: 12, fontWeight: '600', color: c.textSecondary },
+  list: { gap: 12 },
   accountCard: {
     backgroundColor: c.surface,
     borderWidth: 1,

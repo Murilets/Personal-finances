@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Menu, Text } from 'react-native-paper';
 import { makeStyles, useAppTheme } from '../../context/ThemeContext';
+import AppMenu from './AppMenu';
 
 export interface DropdownOption<T extends string | number> {
   value: T;
@@ -49,7 +50,7 @@ export default function Dropdown<T extends string | number>({
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <Menu
+      <AppMenu
         visible={open}
         onDismiss={() => setOpen(false)}
         anchorPosition="bottom"
@@ -92,7 +93,7 @@ export default function Dropdown<T extends string | number>({
             />
           );
         })}
-      </Menu>
+      </AppMenu>
     </View>
   );
 }

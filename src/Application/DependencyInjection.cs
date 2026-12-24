@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IBankConnectionService, BankConnectionService>();
+        services.AddScoped<IBankTransactionService, BankTransactionService>();
         services.AddSingleton(TimeProvider.System);
 
         return services;

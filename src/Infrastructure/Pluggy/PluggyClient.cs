@@ -53,6 +53,40 @@ public class PluggyClient : IPluggyClient
             .ToList();
     }
 
+    public async Task<List<PluggyTransactionDto>> GetTransactionsAsync(string accountId, DateOnly dateFrom, CancellationToken ct = default)
+    {
+        var transactions = new List<PluggyTransactionDto>();
+        string? query = $"?accountId={accountId}&dateFrom={dateFrom:yyyy-MM-dd}";
+
+        // paginacao por cursor: "next" ja e a query string pronta da proxima pagina
+        while (!string.IsNullOrEmpty(query))
+        {
+            using var response = await SendAsync(HttpMethod.Get, $"v2/transactions{query}", ct);
+            var payload = await response.Content.ReadFromJsonAsync<CursorPageWire<TransactionWire>>(JsonOptions, ct)
+                ?? throw new DomainException("A Pluggy nao retornou as transacoes da conta", 502);
+
+            transactions.AddRange(payload.Results.Select(t => new PluggyTransactionDto(
+                t.Id,
+                t.Description ?? string.Empty,
+                t.AmountInAccountCurrency ?? t.Amount,
+                t.Type,
+                t.Status ?? "POSTED",
+                ToUtc(t.Date),
+                t.PaymentData?.PaymentMethod,
+                t.PaymentData?.Payer?.Name,
+                t.PaymentData?.Receiver?.Name)));
+
+            query = payload.Next;
+        }
+
+        return transactions;
+    }
+
+    // data sem fuso (ex: "2025-06-05") e tratada como UTC
+    private static DateTime ToUtc(DateTime value) => value.Kind == DateTimeKind.Unspecified
+        ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        : value.ToUniversalTime();
+
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, CancellationToken ct)
     {
         var apiKey = await EnsureApiKeyAsync(ct);
@@ -115,4 +149,16 @@ public class PluggyClient : IPluggyClient
     private record ItemWire(string Id, ConnectorWire? Connector, string Status);
     private record ConnectorWire(string Name);
     private record AccountWire(string Id, string Type, string Name, string? MarketingName, decimal Balance);
+    private record CursorPageWire<T>(List<T> Results, string? Next);
+    private record TransactionWire(
+        string Id,
+        string? Description,
+        decimal Amount,
+        decimal? AmountInAccountCurrency,
+        string Type,
+        string? Status,
+        DateTime Date,
+        PaymentDataWire? PaymentData);
+    private record PaymentDataWire(string? PaymentMethod, PaymentPartyWire? Payer, PaymentPartyWire? Receiver);
+    private record PaymentPartyWire(string? Name);
 }

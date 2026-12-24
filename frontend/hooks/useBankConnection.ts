@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../services/api';
 import { CreateBankConnectionRequest } from '../types/bankConnection';
+import { BANK_TRANSACTIONS_KEY } from './useBankTransactions';
 
 export const BANK_CONNECTION_KEY = ['bankConnection'] as const;
 
@@ -12,7 +13,12 @@ export function useBankConnection() {
     queryFn: () => api.getBankConnection(),
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: BANK_CONNECTION_KEY });
+  // conectar e sincronizar também atualizam o extrato
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: BANK_CONNECTION_KEY }),
+      queryClient.invalidateQueries({ queryKey: BANK_TRANSACTIONS_KEY }),
+    ]);
 
   const connect = useMutation({
     mutationFn: (request: CreateBankConnectionRequest) => api.createBankConnection(request),
