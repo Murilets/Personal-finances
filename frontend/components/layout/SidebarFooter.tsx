@@ -2,6 +2,7 @@ import { Moon, Sun, User } from 'lucide-react-native';
 import { useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { FOOTER } from '../../constants/layout';
 import { makeStyles, useAppTheme } from '../../context/ThemeContext';
 
 // Nome exibido no rodapé; será substituído pelo nome da conta quando houver autenticação.
@@ -60,15 +61,15 @@ const useStyles = makeStyles((c) => ({
     justifyContent: 'space-between',
     gap: 8,
     marginTop: 'auto',
-    paddingTop: 16,
+    paddingTop: FOOTER.paddingTop,
     paddingHorizontal: 8,
     borderTopWidth: 1,
     borderTopColor: c.border,
   },
   user: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: {
-    width: 36,
-    height: 36,
+    width: FOOTER.contentHeight,
+    height: FOOTER.contentHeight,
     borderRadius: 18,
     backgroundColor: c.track,
     alignItems: 'center',

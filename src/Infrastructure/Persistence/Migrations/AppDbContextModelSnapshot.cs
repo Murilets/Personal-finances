@@ -25,7 +25,6 @@ namespace FinChat.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("FinChat.Domain.Entities.BankAccount", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Balance")
@@ -88,6 +87,59 @@ namespace FinChat.Infrastructure.Persistence.Migrations
                     b.ToTable("BankConnections", (string)null);
                 });
 
+            modelBuilder.Entity("FinChat.Domain.Entities.BankTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CounterpartyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsPending")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PluggyTransactionId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("BankAccountId", "PluggyTransactionId")
+                        .IsUnique();
+
+                    b.ToTable("BankTransactions", (string)null);
+                });
+
             modelBuilder.Entity("FinChat.Domain.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -148,6 +200,17 @@ namespace FinChat.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("BankConnection");
+                });
+
+            modelBuilder.Entity("FinChat.Domain.Entities.BankTransaction", b =>
+                {
+                    b.HasOne("FinChat.Domain.Entities.BankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BankAccount");
                 });
 
             modelBuilder.Entity("FinChat.Domain.Entities.Expense", b =>
