@@ -1,6 +1,7 @@
 namespace FinChat.Application.Services;
 
 using FinChat.Application.Dtos.BankConnections;
+using FinChat.Application.Dtos.Pluggy;
 using FinChat.Application.Interfaces;
 using FinChat.Domain.Entities;
 using FinChat.Domain.Exceptions;
@@ -8,13 +9,25 @@ using FinChat.Domain.Interfaces;
 
 public class BankConnectionService : IBankConnectionService
 {
+    // historico maximo que a Pluggy oferece. A janela inteira e relida a cada sync porque
+    // transacoes novas podem chegar com data passada
+    private const int HistoryMonths = 12;
+
+    private static readonly TimeZoneInfo BrazilTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
     private readonly IBankConnectionRepository _repository;
+    private readonly IBankTransactionRepository _transactionRepository;
     private readonly IPluggyClient _pluggyClient;
     private readonly TimeProvider _timeProvider;
 
-    public BankConnectionService(IBankConnectionRepository repository, IPluggyClient pluggyClient, TimeProvider timeProvider)
+    public BankConnectionService(
+        IBankConnectionRepository repository,
+        IBankTransactionRepository transactionRepository,
+        IPluggyClient pluggyClient,
+        TimeProvider timeProvider)
     {
         _repository = repository;
+        _transactionRepository = transactionRepository;
         _pluggyClient = pluggyClient;
         _timeProvider = timeProvider;
     }
@@ -33,6 +46,8 @@ public class BankConnectionService : IBankConnectionService
 
         var item = await _pluggyClient.GetItemAsync(request.PluggyItemId, ct);
         var accounts = await _pluggyClient.GetAccountsAsync(request.PluggyItemId, ct);
+        var dateFrom = HistoryStart();
+        var transactions = await FetchTransactionsAsync(accounts, dateFrom, ct);
 
         var connection = BankConnection.Create(item.Id, item.ConnectorName, item.Status);
         foreach (var account in accounts)
@@ -41,6 +56,7 @@ public class BankConnectionService : IBankConnectionService
         connection.UpdateStatus(item.Status, _timeProvider.GetUtcNow().UtcDateTime);
 
         await _repository.AddAsync(connection, ct);
+        await SaveTransactionsAsync(connection, transactions, dateFrom, ct);
         return MapToResponse(connection);
     }
 
@@ -64,6 +80,8 @@ public class BankConnectionService : IBankConnectionService
     {
         var item = await _pluggyClient.GetItemAsync(connection.PluggyItemId, ct);
         var accounts = await _pluggyClient.GetAccountsAsync(connection.PluggyItemId, ct);
+        var dateFrom = HistoryStart();
+        var transactions = await FetchTransactionsAsync(accounts, dateFrom, ct);
 
         foreach (var account in accounts)
         {
@@ -77,7 +95,80 @@ public class BankConnectionService : IBankConnectionService
         connection.UpdateStatus(item.Status, _timeProvider.GetUtcNow().UtcDateTime);
 
         await _repository.UpdateAsync(connection, ct);
+        await SaveTransactionsAsync(connection, transactions, dateFrom, ct);
         return MapToResponse(connection);
+    }
+
+    private DateOnly HistoryStart()
+        => DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime).AddMonths(-HistoryMonths);
+
+    // Busca tudo antes de gravar qualquer coisa: se a Pluggy falhar, nada fica pela metade.
+    // Cartoes (type "CREDIT") ficam de fora do extrato.
+    private async Task<Dictionary<string, List<PluggyTransactionDto>>> FetchTransactionsAsync(
+        List<PluggyAccountDto> accounts, DateOnly dateFrom, CancellationToken ct)
+    {
+        var result = new Dictionary<string, List<PluggyTransactionDto>>();
+        foreach (var account in accounts.Where(a => !a.Type.Equals("CREDIT", StringComparison.OrdinalIgnoreCase)))
+            result[account.Id] = await _pluggyClient.GetTransactionsAsync(account.Id, dateFrom, ct);
+
+        return result;
+    }
+
+    private async Task SaveTransactionsAsync(
+        BankConnection connection,
+        Dictionary<string, List<PluggyTransactionDto>> transactionsByAccount,
+        DateOnly dateFrom,
+        CancellationToken ct)
+    {
+        var windowStart = dateFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toAdd = new List<BankTransaction>();
+        var toRemove = new List<BankTransaction>();
+
+        foreach (var (pluggyAccountId, fetched) in transactionsByAccount)
+        {
+            // com o consentimento expirado a Pluggy devolve lista vazia; nao apagar o historico nesse caso
+            if (fetched.Count == 0)
+                continue;
+
+            var account = connection.Accounts.First(a => a.PluggyAccountId == pluggyAccountId);
+            var existing = (await _transactionRepository.GetTrackedByAccountAsync(account.Id, ct))
+                .ToDictionary(t => t.PluggyTransactionId);
+
+            // lancamentos de valor zero sao so informativos
+            var incoming = fetched.Where(t => t.Amount != 0).DistinctBy(t => t.Id).ToList();
+            foreach (var item in incoming)
+            {
+                // a direcao vem de Type; o sinal de Amount varia conforme o tipo de conta
+                var amount = Math.Abs(item.Amount);
+                var type = item.Type.Equals("CREDIT", StringComparison.OrdinalIgnoreCase)
+                    ? BankTransactionType.Credit
+                    : BankTransactionType.Debit;
+                var isPending = item.Status.Equals("PENDING", StringComparison.OrdinalIgnoreCase);
+                var date = ToBrazilianDay(item.Date);
+                var counterparty = type == BankTransactionType.Credit ? item.PayerName : item.ReceiverName;
+
+                if (existing.TryGetValue(item.Id, out var current))
+                    current.Update(item.Description, amount, type, isPending, date, item.Date, item.PaymentMethod, counterparty);
+                else
+                    toAdd.Add(BankTransaction.Create(
+                        account.Id, item.Id, item.Description, amount, type, isPending, date, item.Date, item.PaymentMethod, counterparty));
+            }
+
+            // sumiu da Pluggy dentro da janela consultada. ">" e nao ">=": o dia do limite pode
+            // vir incompleto por causa do fuso
+            var incomingIds = incoming.Select(t => t.Id).ToHashSet();
+            toRemove.AddRange(existing.Values.Where(t => t.Date > windowStart && !incomingIds.Contains(t.PluggyTransactionId)));
+        }
+
+        await _transactionRepository.SaveSyncAsync(toAdd, toRemove, ct);
+    }
+
+    // Meia-noite UTC exata indica uma data sem horario, que ja e o dia correto; com horario,
+    // o dia e o do fuso brasileiro. O resultado e gravado como meia-noite UTC.
+    private static DateTime ToBrazilianDay(DateTime utc)
+    {
+        var day = utc.TimeOfDay == TimeSpan.Zero ? utc : TimeZoneInfo.ConvertTimeFromUtc(utc, BrazilTimeZone);
+        return DateTime.SpecifyKind(day.Date, DateTimeKind.Utc);
     }
 
     private static BankConnectionResponse MapToResponse(BankConnection connection)

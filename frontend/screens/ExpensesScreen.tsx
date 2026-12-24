@@ -14,6 +14,7 @@ import { makeStyles } from '../context/ThemeContext';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useCategories } from '../hooks/useCategories';
 import { useExpenses } from '../hooks/useExpenses';
+import { usePageSize } from '../hooks/usePageSize';
 import { ApiError } from '../services/api';
 import { Expense, ExpenseFilters as ExpenseFiltersValue } from '../types/expense';
 
@@ -32,7 +33,7 @@ export default function ExpensesScreen() {
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortDir, setSortDir] = useState<SortDir>(-1);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = usePageSize();
 
   const [formVisible, setFormVisible] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -146,84 +147,88 @@ export default function ExpensesScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text variant="headlineSmall">Despesas</Text>
-      <Text style={styles.subtitle}>Todos os seus gastos registrados</Text>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text variant="headlineSmall">Despesas</Text>
+        <Text style={styles.subtitle}>Todos os seus gastos registrados</Text>
 
-      <View style={styles.topRow}>
-        <ExpenseFilters categories={categories} filters={filters} onChange={handleFiltersChange} />
-        <Button onPress={openCreate}>
-          + Nova despesa
-        </Button>
-      </View>
+        <View style={styles.topRow}>
+          <ExpenseFilters categories={categories} filters={filters} onChange={handleFiltersChange} />
+          <Button onPress={openCreate}>
+            + Nova despesa
+          </Button>
+        </View>
 
-      {isLoading && <LoadingState />}
-      {isError && <ErrorState message="Não foi possível carregar as despesas." onRetry={refetch} />}
-      {!isLoading && !isError && sorted.length === 0 && (
-        <EmptyState message="Nenhuma despesa encontrada." />
-      )}
+        {isLoading && <LoadingState />}
+        {isError && <ErrorState message="Não foi possível carregar as despesas." onRetry={refetch} />}
+        {!isLoading && !isError && sorted.length === 0 && (
+          <EmptyState message="Nenhuma despesa encontrada." />
+        )}
 
+        {!isLoading && !isError && sorted.length > 0 && (
+          <>
+            {isWide ? (
+              <ExpenseTable
+                expenses={pageItems}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+                onEdit={openEdit}
+                onDelete={setDeleteTarget}
+              />
+            ) : (
+              <View style={styles.list}>
+                {pageItems.map((expense) => (
+                  <ExpenseListItem
+                    key={expense.id}
+                    expense={expense}
+                    onEdit={() => openEdit(expense)}
+                    onDelete={() => setDeleteTarget(expense)}
+                  />
+                ))}
+              </View>
+            )}
+          </>
+        )}
+
+        <ExpenseFormDialog
+          visible={formVisible}
+          expense={editingExpense}
+          categories={categories}
+          onDismiss={closeForm}
+          onSubmit={handleSubmit}
+          submitting={create.isPending || update.isPending}
+          errorMessage={mutationError}
+        />
+
+        <ConfirmDialog
+          visible={!!deleteTarget}
+          title="Excluir despesa"
+          message="Tem certeza que deseja excluir essa despesa? Essa ação não pode ser desfeita."
+          loading={remove.isPending}
+          onConfirm={confirmDelete}
+          onDismiss={() => setDeleteTarget(null)}
+        />
+      </ScrollView>
       {!isLoading && !isError && sorted.length > 0 && (
-        <>
-          {isWide ? (
-            <ExpenseTable
-              expenses={pageItems}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={handleSort}
-              onEdit={openEdit}
-              onDelete={setDeleteTarget}
-            />
-          ) : (
-            <View style={styles.list}>
-              {pageItems.map((expense) => (
-                <ExpenseListItem
-                  key={expense.id}
-                  expense={expense}
-                  onEdit={() => openEdit(expense)}
-                  onDelete={() => setDeleteTarget(expense)}
-                />
-              ))}
-            </View>
-          )}
-
-          <Pagination
-            page={currentPage}
-            pageSize={pageSize}
-            total={sorted.length}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-          />
-        </>
+        <Pagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={sorted.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
-
-      <ExpenseFormDialog
-        visible={formVisible}
-        expense={editingExpense}
-        categories={categories}
-        onDismiss={closeForm}
-        onSubmit={handleSubmit}
-        submitting={create.isPending || update.isPending}
-        errorMessage={mutationError}
-      />
-
-      <ConfirmDialog
-        visible={!!deleteTarget}
-        title="Excluir despesa"
-        message="Tem certeza que deseja excluir essa despesa? Essa ação não pode ser desfeita."
-        loading={remove.isPending}
-        onConfirm={confirmDelete}
-        onDismiss={() => setDeleteTarget(null)}
-      />
-    </ScrollView>
+    </View>
   );
 }
 
 
 const useStyles = makeStyles((c) => ({
+  screen: { flex: 1 },
   container: { padding: 36 },
   subtitle: { color: c.textSecondary, marginTop: 4, marginBottom: 20 },
   topRow: {

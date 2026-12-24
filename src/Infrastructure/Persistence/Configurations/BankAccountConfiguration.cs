@@ -12,6 +12,11 @@ public class BankAccountConfiguration : IEntityTypeConfiguration<BankAccount>
 
         builder.HasKey(a => a.Id);
 
+        // o Id e gerado no dominio; sem isto o EF trata uma conta nova, adicionada a uma
+        // conexao ja rastreada, como existente (UPDATE em vez de INSERT) e o sync falha
+        builder.Property(a => a.Id)
+            .ValueGeneratedNever();
+
         builder.Property(a => a.PluggyAccountId)
             .IsRequired()
             .HasMaxLength(100);

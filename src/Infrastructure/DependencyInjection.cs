@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
         services.AddScoped<IBankConnectionRepository, BankConnectionRepository>();
+        services.AddScoped<IBankTransactionRepository, BankTransactionRepository>();
 
         services.AddOptions<PluggyOptions>()
             .Bind(configuration.GetSection(PluggyOptions.SectionName))
