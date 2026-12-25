@@ -12,7 +12,8 @@ export function useBankTransactions(period: MonthOption, enabled = true) {
   });
 
   return {
-    transactions: query.data ?? [],
+    transactions: query.data?.transactions ?? [],
+    openingBalance: query.data?.openingBalance ?? null,
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,

@@ -14,13 +14,14 @@ export function useBankStatement(enabled: boolean) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = usePageSize();
-  const { transactions, isLoading, isError, refetch } = useBankTransactions(period, enabled);
+  const { transactions, openingBalance, isLoading, isError, refetch } = useBankTransactions(period, enabled);
 
   const filtered = typeFilter === 'ALL' ? transactions : transactions.filter((t) => t.type === typeFilter);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
 
   return {
     transactions,
+    openingBalance,
     pageItems: filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     isLoading,
     isError,
