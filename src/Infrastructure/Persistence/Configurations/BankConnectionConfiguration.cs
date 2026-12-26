@@ -27,6 +27,9 @@ public class BankConnectionConfiguration : IEntityTypeConfiguration<BankConnecti
             .IsRequired()
             .HasMaxLength(50);
 
+        builder.Property(b => b.TotalInvested)
+            .HasColumnType("numeric(18,2)");
+
         builder.HasMany(b => b.Accounts)
             .WithOne(a => a.BankConnection)
             .HasForeignKey(a => a.BankConnectionId)

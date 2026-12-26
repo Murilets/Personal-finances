@@ -33,7 +33,7 @@ npx tsc --noEmit     # type-check; there is no lint or test script
 
 `.claude/launch.json` defines the preview servers `finchat-frontend` (port 8081) and `finchat-backend` (port 5132).
 
-Tests: the README describes `tests/FinChat.Application.Tests` (xUnit/Moq), but the directory is currently empty and not in the solution, so there are no tests to run yet.
+Tests: `dotnet test tests/FinChat.Application.Tests` (xUnit, hand-written fakes instead of Moq). They cover the total invested saved when the bank connection syncs.
 
 ## Backend architecture (`src/`)
 

@@ -15,3 +15,6 @@ public record PluggyTransactionDto(
     string? PaymentMethod,
     string? PayerName,
     string? ReceiverName);
+
+// NetBalance: valor liquido, ja sem IR e IOF
+public record PluggyInvestmentDto(string Id, string Type, string? Subtype, string? Status, decimal NetBalance);
