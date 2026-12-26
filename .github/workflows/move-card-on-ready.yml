@@ -1,0 +1,89 @@
+name: Mover card quando a issue fica "ready for develop"
+
+# Quando a label "ready for develop" é adicionada a uma issue, move o card dela no Project
+# de "Backlog" (ou sem status) para "Ready for develop". Cards em outras colunas não mudam.
+# O GITHUB_TOKEN não acessa Projects: o secret PROJECT_TOKEN é um PAT classic com scope "project".
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  move-card:
+    if: github.event.label.name == 'ready for develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mover card de Backlog para Ready for develop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE_ID: ${{ github.event.issue.node_id }}
+          OWNER: ${{ github.repository_owner }}
+          PROJECT_NUMBER: "2"
+          FROM: Backlog
+          TO: Ready for develop
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret PROJECT_TOKEN não configurado."
+            exit 1
+          fi
+
+          item=$(gh api graphql -f id="$ISSUE_ID" -f query='
+            query($id: ID!) {
+              node(id: $id) {
+                ... on Issue {
+                  projectItems(first: 20, includeArchived: false) {
+                    nodes {
+                      id
+                      status: fieldValueByName(name: "Status") {
+                        ... on ProjectV2ItemFieldSingleSelectValue { name }
+                      }
+                      project {
+                        id
+                        number
+                        owner { ... on User { login } }
+                        field(name: "Status") {
+                          ... on ProjectV2SingleSelectField { id options { id name } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }' | jq -c --arg owner "$OWNER" --argjson number "$PROJECT_NUMBER" '
+              [.data.node.projectItems.nodes[]
+                | select(.project.number == $number and .project.owner.login == $owner)][0] // empty')
+
+          if [ -z "$item" ]; then
+            echo "::warning::A issue não está no Project $PROJECT_NUMBER; nada a mover."
+            exit 0
+          fi
+
+          status=$(jq -r '.status.name // ""' <<< "$item")
+          if [ -n "$status" ] && [ "${status,,}" != "${FROM,,}" ]; then
+            echo "Card está em \"$status\", não em \"$FROM\"; nada a fazer."
+            exit 0
+          fi
+
+          option=$(jq -r --arg to "$TO" '
+            [.project.field.options[]? | select((.name | ascii_downcase) == ($to | ascii_downcase)) | .id][0] // ""' <<< "$item")
+          if [ -z "$option" ]; then
+            echo "::error::Coluna \"$TO\" não encontrada no campo Status do Project."
+            exit 1
+          fi
+
+          gh api graphql --silent \
+            -f project="$(jq -r .project.id <<< "$item")" \
+            -f item="$(jq -r .id <<< "$item")" \
+            -f field="$(jq -r .project.field.id <<< "$item")" \
+            -f option="$option" \
+            -f query='
+              mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $project, itemId: $item, fieldId: $field,
+                  value: { singleSelectOptionId: $option }
+                }) { projectV2Item { id } }
+              }'
+
+          echo "Card movido para \"$TO\"."
