@@ -8,6 +8,8 @@ public class BankConnection
     public string BankName { get; private set; } = null!;
     public string Status { get; private set; } = null!;
     public DateTime? LastSyncAt { get; private set; }
+    // saldo liquido dos CDBs, ja sem IR e IOF, como o banco informou na ultima sincronizacao
+    public decimal TotalInvested { get; private set; }
     public List<BankAccount> Accounts { get; private set; } = new();
 
     private BankConnection()
@@ -39,4 +41,6 @@ public class BankConnection
         Status = status;
         LastSyncAt = syncedAt;
     }
+
+    public void UpdateTotalInvested(decimal totalInvested) => TotalInvested = totalInvested;
 }

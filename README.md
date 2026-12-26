@@ -47,7 +47,7 @@ Personal-finances/
 │   ├── components/            # Reusable UI Components
 │   ├── services/              # HTTP API Integration Services
 │   └── constants/             # Constants, Colors, and Themes
-└── tests/                     # Automated Test Projects (xUnit / Moq)
+└── tests/                     # Automated Test Projects (xUnit)
     └── FinChat.Application.Tests/
 ```
 

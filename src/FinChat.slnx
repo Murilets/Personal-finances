@@ -11,4 +11,7 @@
   <Folder Name="/Infrastructure/">
     <Project Path="Infrastructure/FinChat.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="../tests/FinChat.Application.Tests/FinChat.Application.Tests.csproj" />
+  </Folder>
 </Solution>

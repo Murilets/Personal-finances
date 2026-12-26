@@ -4,5 +4,5 @@ using FinChat.Application.Dtos.BankTransactions;
 
 public interface IBankTransactionService
 {
-    Task<List<BankTransactionResponse>> GetByMonthAsync(int year, int month, CancellationToken ct = default);
+    Task<BankStatementResponse> GetByMonthAsync(int year, int month, CancellationToken ct = default);
 }

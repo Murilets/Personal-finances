@@ -48,12 +48,14 @@ public class BankConnectionService : IBankConnectionService
         var accounts = await _pluggyClient.GetAccountsAsync(request.PluggyItemId, ct);
         var dateFrom = HistoryStart();
         var transactions = await FetchTransactionsAsync(accounts, dateFrom, ct);
+        var investments = await _pluggyClient.GetInvestmentsAsync(request.PluggyItemId, ct);
 
         var connection = BankConnection.Create(item.Id, item.ConnectorName, item.Status);
         foreach (var account in accounts)
             connection.Accounts.Add(BankAccount.Create(connection.Id, account.Id, account.Type, account.Name, account.Balance));
 
         connection.UpdateStatus(item.Status, _timeProvider.GetUtcNow().UtcDateTime);
+        UpdateTotalInvested(connection, investments);
 
         await _repository.AddAsync(connection, ct);
         await SaveTransactionsAsync(connection, transactions, dateFrom, ct);
@@ -82,6 +84,7 @@ public class BankConnectionService : IBankConnectionService
         var accounts = await _pluggyClient.GetAccountsAsync(connection.PluggyItemId, ct);
         var dateFrom = HistoryStart();
         var transactions = await FetchTransactionsAsync(accounts, dateFrom, ct);
+        var investments = await _pluggyClient.GetInvestmentsAsync(connection.PluggyItemId, ct);
 
         foreach (var account in accounts)
         {
@@ -93,11 +96,28 @@ public class BankConnectionService : IBankConnectionService
         }
 
         connection.UpdateStatus(item.Status, _timeProvider.GetUtcNow().UtcDateTime);
+        UpdateTotalInvested(connection, investments);
 
         await _repository.UpdateAsync(connection, ct);
         await SaveTransactionsAsync(connection, transactions, dateFrom, ct);
         return MapToResponse(connection);
     }
+
+    // soma o saldo que o banco informa para cada CDB ainda aplicado
+    private static void UpdateTotalInvested(BankConnection connection, List<PluggyInvestmentDto> investments)
+    {
+        // com o consentimento expirado a Pluggy devolve lista vazia; nao zerar o total nesse caso
+        if (investments.Count == 0)
+            return;
+
+        connection.UpdateTotalInvested(investments
+            .Where(i => IsEqual(i.Type, "FIXED_INCOME") && IsEqual(i.Subtype, "CDB") && !IsEqual(i.Status, "TOTAL_WITHDRAWAL"))
+            .DistinctBy(i => i.Id)
+            .Sum(i => i.NetBalance));
+    }
+
+    private static bool IsEqual(string? value, string expected)
+        => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
 
     private DateOnly HistoryStart()
         => DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime).AddMonths(-HistoryMonths);
@@ -177,5 +197,6 @@ public class BankConnectionService : IBankConnectionService
             connection.BankName,
             connection.Status,
             connection.LastSyncAt,
-            connection.Accounts.Select(a => new BankAccountResponse(a.Id, a.Type, a.Name, a.Balance)).ToList());
+            connection.Accounts.Select(a => new BankAccountResponse(a.Id, a.Type, a.Name, a.Balance)).ToList(),
+            connection.TotalInvested);
 }

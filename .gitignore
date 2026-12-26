@@ -1,6 +1,8 @@
 # .NET
 src/**/bin/
 src/**/obj/
+tests/**/bin/
+tests/**/obj/
 *.user
 .vs/
 

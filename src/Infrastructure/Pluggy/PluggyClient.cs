@@ -82,6 +82,24 @@ public class PluggyClient : IPluggyClient
         return transactions;
     }
 
+    public async Task<List<PluggyInvestmentDto>> GetInvestmentsAsync(string itemId, CancellationToken ct = default)
+    {
+        var investments = new List<PluggyInvestmentDto>();
+        var totalPages = 1;
+
+        for (var page = 1; page <= totalPages; page++)
+        {
+            using var response = await SendAsync(HttpMethod.Get, $"investments?itemId={itemId}&page={page}", ct);
+            var payload = await response.Content.ReadFromJsonAsync<PageWire<InvestmentWire>>(JsonOptions, ct)
+                ?? throw new DomainException("A Pluggy nao retornou os investimentos", 502);
+
+            investments.AddRange(payload.Results.Select(i => new PluggyInvestmentDto(i.Id, i.Type, i.Subtype, i.Status, i.Balance)));
+            totalPages = payload.TotalPages;
+        }
+
+        return investments;
+    }
+
     // data sem fuso (ex: "2025-06-05") e tratada como UTC
     private static DateTime ToUtc(DateTime value) => value.Kind == DateTimeKind.Unspecified
         ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
@@ -161,4 +179,5 @@ public class PluggyClient : IPluggyClient
         PaymentDataWire? PaymentData);
     private record PaymentDataWire(string? PaymentMethod, PaymentPartyWire? Payer, PaymentPartyWire? Receiver);
     private record PaymentPartyWire(string? Name);
+    private record InvestmentWire(string Id, string Type, string? Subtype, string? Status, decimal Balance);
 }
