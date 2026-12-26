@@ -11,6 +11,7 @@ export interface BankConnection {
   status: string;
   lastSyncAt: string | null;
   accounts: BankAccount[];
+  totalInvested: number; // valor líquido, já sem IR e IOF
 }
 
 export interface CreateBankConnectionRequest {

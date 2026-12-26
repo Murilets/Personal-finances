@@ -94,7 +94,7 @@ export default function BankConnectionScreen() {
 
   const handleSync = () => {
     sync.mutate(undefined, {
-      onSuccess: () => showSuccess('Saldo e extrato atualizados'),
+      onSuccess: () => showSuccess('Dados da conta atualizados'),
       onError: (error) => showError(error instanceof ApiError ? error.message : 'Não foi possível sincronizar'),
     });
   };
@@ -157,10 +157,10 @@ export default function BankConnectionScreen() {
                 hint={`${cards.length} ${cards.length === 1 ? 'cartão de crédito' : 'cartões de crédito'}`}
               />
               <StatCard
-                label="Saldo após faturas"
-                value={formatBRL(totalBalance - totalInvoices)}
-                color={colors.text}
-                hint="Contas menos faturas"
+                label="Total investido"
+                value={formatBRL(connection.totalInvested)}
+                color={colors.primary}
+                hint="Já com IR e IOF descontados"
               />
             </View>
 
