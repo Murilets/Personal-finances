@@ -1,5 +1,11 @@
 export type BankTransactionType = 'CREDIT' | 'DEBIT';
 
+export interface BankStatement {
+  // saldo das contas antes do primeiro dia do mês; null quando o mês é anterior ao histórico guardado
+  openingBalance: number | null;
+  transactions: BankTransaction[];
+}
+
 export interface BankTransaction {
   id: string;
   bankAccountId: string;
@@ -11,4 +17,5 @@ export interface BankTransaction {
   date: string;
   paymentMethod: string | null;
   counterpartyName: string | null;
+  isRdb: boolean; // aplicação ou resgate de RDB: fica fora de Entradas e Saídas
 }

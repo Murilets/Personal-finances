@@ -16,6 +16,6 @@ public class BankTransactionController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<BankTransactionResponse>>> GetByMonth([FromQuery] int year, [FromQuery] int month, CancellationToken ct)
+    public async Task<ActionResult<BankStatementResponse>> GetByMonth([FromQuery] int year, [FromQuery] int month, CancellationToken ct)
         => Ok(await _bankTransactionService.GetByMonthAsync(year, month, ct));
 }

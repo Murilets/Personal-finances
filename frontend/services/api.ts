@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import { Platform } from 'react-native';
 import { BankConnection, CreateBankConnectionRequest } from '../types/bankConnection';
-import { BankTransaction } from '../types/bankTransaction';
+import { BankStatement } from '../types/bankTransaction';
 import { Category, CreateCategoryRequest, UpdateCategoryRequest } from '../types/category';
 import {
   CategoryBreakdown,
@@ -152,9 +152,9 @@ export async function createBankConnection(request: CreateBankConnectionRequest)
   return data;
 }
 
-export async function getBankTransactions(period: MonthOption): Promise<BankTransaction[]> {
+export async function getBankTransactions(period: MonthOption): Promise<BankStatement> {
   const params = { year: period.year, month: period.month };
-  const { data } = await client.get<BankTransaction[]>('/api/bank-transactions', { params });
+  const { data } = await client.get<BankStatement>('/api/bank-transactions', { params });
   return data;
 }
 

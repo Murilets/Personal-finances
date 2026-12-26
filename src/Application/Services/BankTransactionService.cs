@@ -15,11 +15,18 @@ public class BankTransactionService : IBankTransactionService
         _repository = repository;
     }
 
-    public async Task<List<BankTransactionResponse>> GetByMonthAsync(int year, int month, CancellationToken ct = default)
+    public async Task<BankStatementResponse> GetByMonthAsync(int year, int month, CancellationToken ct = default)
     {
         var period = YearMonth.Create(year, month);
         var transactions = await _repository.GetByPeriodAsync(period.StartUtc, period.EndUtc, ct);
-        return transactions.Select(MapToResponse).ToList();
+        var firstDate = await _repository.GetFirstDateAsync(ct);
+
+        // null < data e sempre false, entao sem historico o saldo tambem fica null
+        decimal? openingBalance = firstDate < period.EndUtc
+            ? await _repository.GetBalanceBeforeAsync(period.StartUtc, ct)
+            : null;
+
+        return new BankStatementResponse(openingBalance, transactions.Select(MapToResponse).ToList());
     }
 
     private static BankTransactionResponse MapToResponse(BankTransaction t)
@@ -33,5 +40,6 @@ public class BankTransactionService : IBankTransactionService
             t.IsPending,
             t.Date,
             t.PaymentMethod,
-            t.CounterpartyName);
+            t.CounterpartyName,
+            t.IsRdb);
 }

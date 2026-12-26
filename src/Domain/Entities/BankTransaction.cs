@@ -1,4 +1,6 @@
 namespace FinChat.Domain.Entities;
+
+using System.Text.RegularExpressions;
 using FinChat.Domain.Exceptions;
 
 public enum BankTransactionType
@@ -13,6 +15,12 @@ public class BankTransaction
 {
     public const int DescriptionMaxLength = 500;
     public const int CounterpartyMaxLength = 200;
+
+    // A Pluggy nao tem um campo que identifique aplicacao em RDB, entao a pista e a descricao do
+    // banco ("Aplicação RDB" / "Resgate RDB"). O "^" evita marcar um Pix para alguem com "RDB" no nome.
+    private static readonly Regex RdbDescription = new(
+        @"^(aplica[cç][aã]o|resgate)\b.*\brdb\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public Guid Id { get; private set; }
     public Guid BankAccountId { get; private set; }
@@ -29,6 +37,8 @@ public class BankTransaction
     public DateTime OccurredAt { get; private set; }
     public string? PaymentMethod { get; private set; }
     public string? CounterpartyName { get; private set; }
+    // dinheiro que so mudou de lugar: nao e entrada nem saida de verdade
+    public bool IsRdb => RdbDescription.IsMatch(Description);
 
     private BankTransaction()
     {

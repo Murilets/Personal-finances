@@ -21,6 +21,28 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
 const sumByType = (transactions: BankTransaction[], type: BankTransactionType) =>
   transactions.reduce((sum, t) => (t.type === type ? sum + t.amount : sum), 0);
 
+// o resíduo de ponto flutuante não pode virar "Faltou R$ 0,00"
+const roundToCents = (value: number) => Math.round(value * 100) / 100;
+
+function getTotals(transactions: BankTransaction[], openingBalance: number | null) {
+  const rdb = transactions.filter((t) => t.isRdb);
+  const others = transactions.filter((t) => !t.isRdb);
+  const totalIn = sumByType(others, 'CREDIT');
+  const totalOut = sumByType(others, 'DEBIT');
+  const savedInRdb = roundToCents(sumByType(rdb, 'DEBIT') - sumByType(rdb, 'CREDIT'));
+  return {
+    totalIn,
+    totalOut,
+    // aplicações − resgates; null quando não houve movimentação de RDB no mês
+    savedInRdb: rdb.length > 0 ? savedInRdb : null,
+    // tudo o que havia para usar no mês, antes das saídas
+    availableBalance: openingBalance === null ? null : roundToCents(openingBalance + totalIn),
+    // o que ficou na conta no fim do mês, contando o que já havia nela antes
+    closingBalance:
+      openingBalance === null ? null : roundToCents(openingBalance + totalIn - totalOut - savedInRdb),
+  };
+}
+
 // UTC: o backend grava o dia como meia-noite UTC
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
@@ -80,16 +102,17 @@ function TransactionRow({ transaction, showAccount }: { transaction: BankTransac
 export default function BankStatement({ statement }: { statement: BankStatementState }) {
   const styles = useStyles();
   const { colors } = useAppTheme();
-  const { transactions, pageItems, period, typeFilter, isLoading, isError, refetch } = statement;
+  const { transactions, openingBalance, pageItems, period, typeFilter, isLoading, isError, refetch } = statement;
 
   // a Pluggy oferece até 12 meses de histórico, que cabem no ano atual e no anterior
   const currentYear = getCurrentPeriod().year;
   const [years] = useState([currentYear, currentYear - 1]);
 
   // os totais são sempre do mês inteiro, sem o filtro de tipo
-  const totalIn = sumByType(transactions, 'CREDIT');
-  const totalOut = sumByType(transactions, 'DEBIT');
-  const net = totalIn - totalOut;
+  const { totalIn, totalOut, availableBalance, savedInRdb, closingBalance } = getTotals(
+    transactions,
+    openingBalance,
+  );
   const showAccount = new Set(transactions.map((t) => t.bankAccountId)).size > 1;
 
   return (
@@ -116,9 +139,29 @@ export default function BankStatement({ statement }: { statement: BankStatementS
       ) : (
         <>
           <View style={styles.totals}>
+            {openingBalance !== null && (
+              <Total label="Saldo anterior" value={formatBRL(openingBalance)} color={colors.text} />
+            )}
             <Total label="Entradas" value={formatBRL(totalIn)} color={colors.positive} />
+            {availableBalance !== null && (
+              <Total label="Saldo total do mês" value={formatBRL(availableBalance)} color={colors.text} />
+            )}
             <Total label="Saídas" value={formatBRL(totalOut)} color={colors.expense} />
-            <Total label="Resultado" value={formatBRL(net)} color={net < 0 ? colors.expense : colors.text} />
+            {/* aqui e em "Sobrou/Faltou" o rótulo já indica a direção, então o valor vai sem sinal */}
+            {savedInRdb !== null && (
+              <Total
+                label={savedInRdb < 0 ? 'Resgatado do RDB' : 'Guardado no RDB'}
+                value={formatBRL(Math.abs(savedInRdb))}
+                color={colors.primary}
+              />
+            )}
+            {closingBalance !== null && (
+              <Total
+                label={closingBalance < 0 ? 'Faltou no mês' : 'Sobrou no mês'}
+                value={formatBRL(Math.abs(closingBalance))}
+                color={closingBalance < 0 ? colors.expense : colors.positive}
+              />
+            )}
           </View>
 
           {pageItems.length === 0 ? (
